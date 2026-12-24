@@ -7,7 +7,7 @@ variable "tasks" {
     schedule_status           = optional(string, "ENABLED")
     include_filter            = optional(string)
     exclude_filter            = optional(string)
-    verify_mode               = optional(string, "POINT_IN_TIME_CONSISTENT")
+    verify_mode               = optional(string, "ONLY_FILES_TRANSFERRED")
     transfer_mode             = optional(string, "CHANGED")
     preserve_deleted_files    = optional(string, "REMOVE")
     overwrite_mode            = optional(string, "ALWAYS")
@@ -64,6 +64,49 @@ variable "tasks" {
       for task in var.tasks : task.task_name
     ])) == length(var.tasks)
     error_message = "tasks[*].task_name values must be unique."
+  }
+
+  validation {
+    condition = alltrue([
+      for task in var.tasks :
+      length(task.task_name) >= 1 && length(task.task_name) <= 40
+    ])
+    error_message = "tasks[*].task_name must be 1 to 40 characters, so the generated task name keeps a part that tells tasks apart."
+  }
+
+  validation {
+    condition = alltrue([
+      for task in var.tasks :
+      contains(["ONLY_FILES_TRANSFERRED", "POINT_IN_TIME_CONSISTENT", "NONE"], task.verify_mode)
+    ])
+    error_message = "tasks[*].verify_mode must be ONLY_FILES_TRANSFERRED, POINT_IN_TIME_CONSISTENT or NONE."
+  }
+
+  validation {
+    # DataSync rejects POINT_IN_TIME_CONSISTENT on an Enhanced mode task.
+    condition = alltrue([
+      for task in var.tasks :
+      !(task.task_mode == "ENHANCED" && task.verify_mode == "POINT_IN_TIME_CONSISTENT")
+    ])
+    error_message = "tasks[*].verify_mode POINT_IN_TIME_CONSISTENT is not supported with task_mode ENHANCED. Use ONLY_FILES_TRANSFERRED, or task_mode BASIC."
+  }
+
+  validation {
+    # DataSync rejects deleting files with transfer_mode ALL, and verifying all data with it.
+    condition = alltrue([
+      for task in var.tasks :
+      task.transfer_mode != "ALL" || (task.preserve_deleted_files == "PRESERVE" && task.verify_mode != "POINT_IN_TIME_CONSISTENT")
+    ])
+    error_message = "tasks[*] with transfer_mode ALL must set preserve_deleted_files to PRESERVE and verify_mode to ONLY_FILES_TRANSFERRED or NONE."
+  }
+
+  validation {
+    # With the report bucket as the destination, a task that deletes files absent
+    # from the source would also delete earlier reports.
+    condition = var.report_bucket_name != var.destination_bucket_name || alltrue([
+      for task in var.tasks : task.preserve_deleted_files == "PRESERVE"
+    ])
+    error_message = "When report_bucket_name equals destination_bucket_name, every task must set preserve_deleted_files to PRESERVE, or later runs delete earlier reports. Use a separate report bucket."
   }
 
 }
@@ -154,9 +197,9 @@ variable "datasync_kms_key_arns" {
   validation {
     condition = alltrue([
       for arn in var.datasync_kms_key_arns :
-      can(regex("^arn:aws:kms:[a-z0-9-]+:[0-9]{12}:key/[A-Fa-f0-9-]+$", arn))
+      can(regex("^arn:aws:kms:[a-z0-9-]+:[0-9]{12}:key/(mrk-)?[A-Fa-f0-9-]+$", arn))
     ])
-    error_message = "datasync_kms_key_arns must contain valid KMS key ARNs in the format arn:aws:kms:<region>:<account-id>:key/<key-id>."
+    error_message = "datasync_kms_key_arns must contain valid KMS key ARNs in the format arn:aws:kms:<region>:<account-id>:key/<key-id>, including multi-Region key ids that start with mrk-."
   }
 }
 
@@ -217,9 +260,9 @@ variable "permissions_boundary_arn" {
 }
 
 variable "manage_log_resource_policy" {
-  description = "Whether the module creates the account-level CloudWatch Logs resource policy that lets DataSync deliver task logs. Set to false where the deploy principal lacks logs:PutResourcePolicy (the policy must then be provisioned out-of-band)."
+  description = "Whether the module creates the account-level CloudWatch Logs resource policy that lets DataSync deliver task logs. The policy is shared by every DataSync task in the account and Region, and an account has only ten log resource policies for all services, so create it once per account and Region: set this to true in one module instance (or provision it out-of-band, as the Core Cloud account baseline can) and leave it false in the others."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "datasync_role_arn" {

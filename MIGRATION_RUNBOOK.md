@@ -25,7 +25,7 @@ Steps:
 
 1. Choose role naming mode:
 	- Option A: set a fixed `datasync_role_name`.
-	- Option B: omit `datasync_role_name` and use the module default `<source-bucket-name>-<destination-bucket-name>` (max 64 chars).
+	- Option B: omit `datasync_role_name`. The module default is the source and destination bucket names plus a hash of the pair, up to 64 characters. The hash is computed by Terraform, so use option A when the ARN must be known before the first apply, as it must be here.
 2. Compute and record the planned role ARN as `arn:aws:iam::<datasync-account-id>:role/service-role/<role-name>`.
 
 Success Criteria:
@@ -181,7 +181,8 @@ Steps:
 5. Only if issues persist, use a full re-sync from scratch (last-resort) with overwrite behavior by setting task options:
 	- `transfer_mode = "ALL"`
 	- `overwrite_mode = "ALWAYS"`
-	- `preserve_deleted_files = "REMOVE"` (if destination should mirror source)
+	- `preserve_deleted_files = "PRESERVE"` (DataSync rejects `REMOVE` with `transfer_mode = "ALL"`, and the module checks this)
+	- `verify_mode = "ONLY_FILES_TRANSFERRED"` (`POINT_IN_TIME_CONSISTENT` is not allowed with `ALL` or with an Enhanced mode task)
 6. Optional hard reset of destination scope: clear destination prefix/bucket before rerun only if you need a clean target state.
 7. Run a new full execution, then re-run cutover delta sync and validation steps.
 

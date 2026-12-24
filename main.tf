@@ -5,9 +5,15 @@ locals {
   destination_bucket_arn = "arn:aws:s3:::${var.destination_bucket_name}"
   report_bucket_arn      = "arn:aws:s3:::${var.report_bucket_name}"
 
+  # Sanitising and truncating bucket names can make two bucket pairs the same, and
+  # role names are unique in an account, so the default role name ends with a
+  # short hash of the full pair. Set datasync_role_name when the name must be
+  # known in advance.
   name_base           = "${var.source_bucket_name}-${var.destination_bucket_name}"
-  name_base_sanitized = substr(replace(local.name_base, "/[^A-Za-z0-9-]/", "-"), 0, local.name_max_length)
-  datasync_role_name  = var.datasync_role_name != null ? var.datasync_role_name : local.name_base_sanitized
+  name_pair_hash      = substr(sha1("${var.source_bucket_name}|${var.destination_bucket_name}"), 0, 8)
+  name_base_sanitized = replace(local.name_base, "/[^A-Za-z0-9-]/", "-")
+  default_role_name   = "${substr(local.name_base_sanitized, 0, local.name_max_length - 9)}-${local.name_pair_hash}"
+  datasync_role_name  = var.datasync_role_name != null ? var.datasync_role_name : local.default_role_name
 
   # The role is created here unless the caller supplies one that already exists.
   create_role       = var.datasync_role_arn == null
@@ -15,7 +21,8 @@ locals {
 
   tasks = {
     for task in var.tasks : task.task_name => {
-      task_name                 = substr("${local.name_base_sanitized}-${replace(task.task_name, "/[^A-Za-z0-9-]/", "-")}", 0, local.name_max_length)
+      # The bucket prefix gives way to the task's own name, so tasks stay apart.
+      task_name                 = "${substr(local.name_base_sanitized, 0, max(0, local.name_max_length - 1 - length(replace(task.task_name, "/[^A-Za-z0-9-]/", "-"))))}-${replace(task.task_name, "/[^A-Za-z0-9-]/", "-")}"
       task_mode                 = task.task_mode
       schedule_expression       = task.schedule_expression
       schedule_status           = task.schedule_status
@@ -59,6 +66,19 @@ data "aws_iam_policy_document" "datasync_assume_role" {
     principals {
       type        = "Service"
       identifiers = ["datasync.amazonaws.com"]
+    }
+
+    # Only this account's DataSync resources may use the role.
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [data.aws_caller_identity.current.account_id]
+    }
+
+    condition {
+      test     = "ArnLike"
+      variable = "aws:SourceArn"
+      values   = ["arn:aws:datasync:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:*"]
     }
   }
 }
