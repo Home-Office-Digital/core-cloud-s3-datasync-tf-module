@@ -58,4 +58,4 @@ jobs:
         sonar_host_url: ${{ secrets.sonar_host_url }}
 
   checkov-scan:
-      uses: Home-Office-Digital/core-cloud-workflow-checkov-sast-scan/.github/workflows/checkov-scan-base.yaml@bf0a3944e6be34048d21f414ffabc638da9e1401 # 1.22.1
+      uses: Home-Office-Digital/core-cloud-workflow-checkov-sast-scan/.github/workflows/checkov-scan-base.yaml@f784ad62383723a06856bf5fb4ef1332ca25d8dc # 1.22.3
