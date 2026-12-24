@@ -89,7 +89,7 @@ This is an example configuration. The module is configurable for different migra
 
 ```hcl
 module "s3_datasync" {
-	source = "../../migration-playbook/modules/core-cloud-s3-datasync-tf-module"
+	source = "git::https://github.com/Home-Office-Digital/core-cloud-s3-datasync-tf-module.git?ref=<commit SHA of the release>" # <release tag>
 
 	# Optional: set for fixed ARN naming, or omit to use module default naming.
 	datasync_role_name          = "example-datasync-role-name"

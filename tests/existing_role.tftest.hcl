@@ -138,3 +138,23 @@ run "generated_names_fit_and_keep_what_tells_them_apart" {
     error_message = "Generated task names must fit in 64 characters and stay distinct."
   }
 }
+
+run "rejects_task_names_that_collide_once_normalised" {
+  command = plan
+
+  variables {
+    tasks = [{ task_name = "initial_sync" }, { task_name = "initial-sync" }]
+  }
+
+  expect_failures = [var.tasks]
+}
+
+run "rejects_report_bucket_that_is_the_source" {
+  command = plan
+
+  variables {
+    report_bucket_name = "example-source"
+  }
+
+  expect_failures = [var.report_bucket_name]
+}

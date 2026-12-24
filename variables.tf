@@ -67,6 +67,15 @@ variable "tasks" {
   }
 
   validation {
+    # The generated name replaces characters outside A-Za-z0-9-, so initial_sync
+    # and initial-sync would get the same name.
+    condition = length(distinct([
+      for task in var.tasks : replace(task.task_name, "/[^A-Za-z0-9-]/", "-")
+    ])) == length(var.tasks)
+    error_message = "tasks[*].task_name values must stay unique once characters other than letters, numbers and hyphens are replaced with hyphens."
+  }
+
+  validation {
     condition = alltrue([
       for task in var.tasks :
       length(task.task_name) >= 1 && length(task.task_name) <= 40
@@ -206,6 +215,12 @@ variable "datasync_kms_key_arns" {
 variable "report_bucket_name" {
   description = "S3 bucket name for DataSync task reports."
   type        = string
+
+  validation {
+    # Reports written into the source would be copied into the destination by later runs.
+    condition     = var.report_bucket_name != var.source_bucket_name
+    error_message = "report_bucket_name must differ from source_bucket_name, or later runs copy the reports into the destination."
+  }
 
   validation {
     condition     = can(regex("^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$", var.report_bucket_name))
