@@ -15,7 +15,7 @@ jobs:
 
     steps:
       - name: Clone the Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Terraform
 ## hashicorp/setup-terraform@v3
