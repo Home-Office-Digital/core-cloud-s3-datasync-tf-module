@@ -36,4 +36,5 @@ jobs:
         uses: UKHomeOffice/semver-calculate-action@v2
         with:
           increment: ${{ steps.label.outputs.matchedLabels }}
+          default_to_highest: true
           github_token: ${{ secrets.GITHUB_TOKEN }}
