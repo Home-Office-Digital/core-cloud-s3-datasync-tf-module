@@ -158,3 +158,23 @@ run "rejects_report_bucket_that_is_the_source" {
 
   expect_failures = [var.report_bucket_name]
 }
+
+run "rejects_a_misspelt_transfer_mode_that_would_skip_the_all_checks" {
+  command = plan
+
+  variables {
+    tasks = [{ task_name = "primary", transfer_mode = "all" }]
+  }
+
+  expect_failures = [var.tasks]
+}
+
+run "rejects_unknown_preserve_deleted_files_value" {
+  command = plan
+
+  variables {
+    tasks = [{ task_name = "primary", preserve_deleted_files = "KEEP" }]
+  }
+
+  expect_failures = [var.tasks]
+}

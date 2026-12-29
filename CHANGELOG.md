@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. This will provide a record of all notable module updates with each new release. Semantic versioning (https://semver.org/) must be adhered to for all Core Cloud modules.
 
+## [Unreleased]
+
+### Changed
+
+- `transfer_mode`, `preserve_deleted_files`, `overwrite_mode`, `task_queueing` and `log_level` are checked against the values DataSync accepts. Before, a misspelt `transfer_mode` such as `all` passed the module's own checks for `ALL` and failed at apply.
+
 ## [1.0.0]
 
 ### Added

@@ -46,6 +46,46 @@ variable "tasks" {
   validation {
     condition = alltrue([
       for task in var.tasks :
+      contains(["CHANGED", "ALL"], task.transfer_mode)
+    ])
+    error_message = "tasks[*].transfer_mode must be CHANGED or ALL."
+  }
+
+  validation {
+    condition = alltrue([
+      for task in var.tasks :
+      contains(["PRESERVE", "REMOVE"], task.preserve_deleted_files)
+    ])
+    error_message = "tasks[*].preserve_deleted_files must be PRESERVE or REMOVE."
+  }
+
+  validation {
+    condition = alltrue([
+      for task in var.tasks :
+      contains(["ALWAYS", "NEVER"], task.overwrite_mode)
+    ])
+    error_message = "tasks[*].overwrite_mode must be ALWAYS or NEVER."
+  }
+
+  validation {
+    condition = alltrue([
+      for task in var.tasks :
+      contains(["ENABLED", "DISABLED"], task.task_queueing)
+    ])
+    error_message = "tasks[*].task_queueing must be ENABLED or DISABLED."
+  }
+
+  validation {
+    condition = alltrue([
+      for task in var.tasks :
+      contains(["OFF", "BASIC", "TRANSFER"], task.log_level)
+    ])
+    error_message = "tasks[*].log_level must be OFF, BASIC or TRANSFER."
+  }
+
+  validation {
+    condition = alltrue([
+      for task in var.tasks :
       contains(["ERRORS_ONLY", "SUCCESSES_AND_ERRORS"], task.report_level)
     ])
     error_message = "tasks[*].report_level must be ERRORS_ONLY or SUCCESSES_AND_ERRORS."
